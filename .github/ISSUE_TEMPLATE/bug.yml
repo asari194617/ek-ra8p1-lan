@@ -1,0 +1,18 @@
+name: Bug report
+description: Report a problem that can be reproduced
+title: 'Bug: '
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps and observed behavior
+      description: Include commands, expected behavior, and any relevant logs with private data removed.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      placeholder: Release or commit, OS, and board revision if relevant
+    validations:
+      required: true
