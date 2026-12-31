@@ -130,8 +130,10 @@ jobs:
           persist-credentials: false
       - name: Lint shell and run HTTP and PQ TLS tests
         run: |
-          shellcheck firmware/freertos/tests/*.sh
+          shellcheck firmware/freertos/tests/*.sh firmware/fsp/build.sh
           clang-format-19 --dry-run --Werror firmware/freertos/*.[ch] firmware/freertos/tests/*.[ch]
+          clang-format-19 --dry-run --Werror -style=file:firmware/freertos/.clang-format \
+            firmware/fsp/include/*.[ch] firmware/fsp/app/src/*.[ch] firmware/fsp/bootloader/src/*.[ch]
           cmake -S firmware/freertos -B build/remote-host -G Ninja \
             -DWOLFSSL_SOURCE_DIR="$PWD/build/dependencies/wolfssl" -DEK_REMOTE_COVERAGE=ON
           cmake --build build/remote-host --parallel 4
@@ -142,3 +144,60 @@ jobs:
           bash firmware/freertos/tests/build-arm.sh \
             "$PWD/build/dependencies/FreeRTOS-Kernel" "$PWD/build/dependencies/FreeRTOS-Plus-TCP" \
             "$PWD/build/dependencies/wolfssl" "$PWD/build/remote-arm"
+
+  fsp:
+    name: FreeRTOS FSP and MCUboot
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: wolfSSL/wolfssl
+          ref: e45c9bb894c69176b7c1b8c45aa04fbe258a3370 # v5.9.6-stable
+          path: build/dependencies/wolfssl
+          persist-credentials: false
+      - name: Prepare FSP 6.7.0 and GNU Arm 14.3
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 2 \
+            https://github.com/renesas/fsp/releases/download/v6.7.0/setup_fsp_v6_7_0_rasc_v2026-10.1.pkg \
+            --output rasc.pkg
+          echo 'c9c8094c1daa39e1a9e28d38f8cb74aab3a0a76b5b595245a0217ff0383dea41  rasc.pkg' | shasum -a 256 -c
+          pkgutil --expand-full rasc.pkg rasc
+          rm rasc.pkg
+          archive=arm-gnu-toolchain-14.3.rel1-darwin-arm64-arm-none-eabi.tar.xz
+          curl --fail --location --silent --show-error --retry 2 \
+            "https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/$archive" --output "$archive"
+          printf '%s  %s\n' 30f4d08b219190a37cded6aa796f4549504902c53cfc3c7e044a8490b6eba1f7 "$archive" | shasum -a 256 -c
+          tar -xf "$archive"
+          printf '%s\n' "$RUNNER_TEMP/${archive%.tar.xz}/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/imgtool"
+          "$RUNNER_TEMP/imgtool/bin/pip" install imgtool==2.5.2
+      - name: Generate FSP projects, link and verify signed images
+        run: |
+          umask 077
+          prov="$RUNNER_TEMP/board-provisioning"
+          mkdir -p "$prov" "$RUNNER_TEMP/rasc-home"
+          export IMGTOOL="$RUNNER_TEMP/imgtool/bin/imgtool"
+          export REAL_RASC="$RUNNER_TEMP/rasc/fspsc_ra.pkg/Payload/Renesas RA FSP 6.7.0.app/Contents/MacOS/rasc"
+          cat > "$RUNNER_TEMP/run-rasc" <<'SCRIPT'
+          #!/usr/bin/env bash
+          exec "$REAL_RASC" "$@" --launcher.appendVmargs -vmargs "-Duser.home=$RUNNER_TEMP/rasc-home"
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/run-rasc"
+          export RASC_EXE_PATH="$RUNNER_TEMP/run-rasc"
+          openssl="$(brew --prefix openssl@3)/bin/openssl"
+          if [[ ! -x "$openssl" ]]; then brew install openssl@3; fi
+          if ! command -v ninja >/dev/null; then brew install ninja; fi
+          "$openssl" req -x509 -newkey ML-DSA-65 -noenc -days 1 -subj '/CN=CI board' \
+            -keyout "$prov/board.pem" -out "$prov/board.der" -outform DER
+          "$openssl" pkey -in "$prov/board.pem" -outform DER -out "$prov/board-key.der"
+          "$openssl" req -x509 -newkey ML-DSA-65 -noenc -days 1 -subj '/CN=CI operator' \
+            -keyout "$prov/ca.pem" -out "$prov/operator-ca.der" -outform DER
+          "$IMGTOOL" keygen -t ecdsa-p256 -k "$prov/firmware.pem"
+          "$IMGTOOL" getpub --encoding raw -k "$prov/firmware.pem" -o "$prov/firmware-pub.der"
+          bash firmware/fsp/build.sh "$RUNNER_TEMP/fsp-output" "$prov" \
+            "$PWD/build/dependencies/wolfssl" "$prov/firmware.pem" 1.0.0

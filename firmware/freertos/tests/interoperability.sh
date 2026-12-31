@@ -46,7 +46,7 @@ leaf classical operator-ca clientAuth EC:<( "$openssl" ecparam -name prime256v1 
 "$openssl" pkey -in board.key -outform DER -out board-key.der
 "$openssl" x509 -in operator-ca.pem -outform DER -out operator-ca.der
 
-"$server" board.der board-key.der operator-ca.der 21 > listen &
+"$server" board.der board-key.der operator-ca.der 22 > listen &
 server_pid=$!
 for ((i = 0; i < 50; i++)); do
     [[ ! -s listen ]] || break
@@ -85,6 +85,7 @@ status() {
     request -o /dev/null -w '%{http_code}' "$@"
 }
 [[ $(status "$url/unknown") == 404 ]]
+[[ $(status -X POST "$url/v1/confirm") == 503 ]]
 [[ $(status -H 'Content-Length: 99999999999999999999999' "$url/v1/status") == 400 ]]
 [[ $(status -H 'Content-Length: 1' "$url/v1/status") == 400 ]]
 [[ $(status -H 'Transfer-Encoding: chunked' "$url/v1/status") == 400 ]]

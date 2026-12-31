@@ -238,6 +238,13 @@ int ek_remote_http(const struct ek_remote_stream *stream, const struct ek_remote
     if (strcmp(request.line, "GET /v1/logs HTTP/1.1") == 0) {
         return logs(stream, ops);
     }
+    if (strcmp(request.line, "POST /v1/confirm HTTP/1.1") == 0) {
+        if (ops->confirm_image == NULL) {
+            return no_body(stream, "503 Service Unavailable");
+        }
+        return no_body(stream,
+                       ops->confirm_image(ops->context) == 0 ? "204 No Content" : "409 Conflict");
+    }
     if (strcmp(request.line, "POST /v1/reboot HTTP/1.1") == 0) {
         bool scheduled = ops->schedule_reset != NULL && ops->schedule_reset(ops->context) == 0;
         return no_body(stream, scheduled ? "202 Accepted" : "503 Service Unavailable");

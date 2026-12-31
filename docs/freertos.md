@@ -62,6 +62,8 @@ remote -X POST "$board/v1/reboot"
 
 ## MCUbootとの接続
 
+EK-RA8P1 v1から始める場合は、[FSPプロジェクトとMRAM更新アダプター](../firmware/fsp/README.md)が使えます。そこでの確定操作は `POST /v1/confirm` です。
+
 `ek_remote_operations` の更新コールバックをFSPプロジェクトが使うMCUbootのパーティション設定に合わせて実装します。コールバックをすべて登録して容量を設定すると送信APIが有効になります。未設定の場合はHTTP 503を返します。
 
 | コールバック | 実装側の処理 |

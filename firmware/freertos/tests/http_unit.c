@@ -95,6 +95,7 @@ static void check(struct fixture fixture, const char *status, int aborts)
         .finish_image = finish,
         .abort_image = abort_image,
         .schedule_reset = reboot,
+        .confirm_image = reboot,
     };
     int result = ek_remote_http(&stream, &ops);
     if (status == NULL) {
@@ -121,6 +122,7 @@ int main(void)
     request("GET /v1/status HTTP/1.1\r\n\r\n", "ready\n");
     request("GET /v1/logs HTTP/1.1\r\n\r\n", "log\n");
     request("POST /v1/reboot HTTP/1.1\r\n\r\n", "202 Accepted");
+    request("POST /v1/confirm HTTP/1.1\r\n\r\n", "204 No Content");
     request("GET /missing HTTP/1.1\r\n\r\n", "404");
     request("GET /v1/logs HTTP/1.1\r\nInvalid Header: value\r\n\r\n", "400");
     request("GET /v1/logs HTTP/1.1\r\nInvalid-Header\r\n\r\n", "400");
