@@ -14,7 +14,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ek-ra8p1-lan-${{ github.workflow }}-${{ github.ref }}
+  group: ek-ra8p1-remote-connector-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -89,8 +89,56 @@ jobs:
           cd "$RUNNER_TEMP/zephyr"
           ota_key="$RUNNER_TEMP/ci-only.pem"
           imgtool keygen -t ecdsa-p256 -k "$ota_key"
-          mkdir "$RUNNER_TEMP/ek-ra8p1-lan"
-          git -C "$GITHUB_WORKSPACE" archive HEAD | tar -x -C "$RUNNER_TEMP/ek-ra8p1-lan"
-          west build --sysbuild -b ek_ra8p1/r7ka8p1kflcac/cm85 "$RUNNER_TEMP/ek-ra8p1-lan" \
+          mkdir "$RUNNER_TEMP/ek-ra8p1-remote-connector"
+          git -C "$GITHUB_WORKSPACE" archive HEAD | tar -x -C "$RUNNER_TEMP/ek-ra8p1-remote-connector"
+          west build --sysbuild -b ek_ra8p1/r7ka8p1kflcac/cm85 "$RUNNER_TEMP/ek-ra8p1-remote-connector" \
             -d "$RUNNER_TEMP/firmware" -- "-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$ota_key\""
-          imgtool verify -k "$ota_key" "$RUNNER_TEMP/firmware/ek-ra8p1-lan/zephyr/zephyr.signed.bin"
+          imgtool verify -k "$ota_key" "$RUNNER_TEMP/firmware/ek-ra8p1-remote-connector/zephyr/zephyr.signed.bin"
+
+  freertos:
+    name: FreeRTOS remote connector
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Install build tools and OpenSSL 3.5
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates clang-format-19 cmake curl gcc gcc-arm-none-eabi git libc6-dev \
+            libnewlib-arm-none-eabi ninja-build openssl shellcheck
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: wolfSSL/wolfssl
+          ref: e45c9bb894c69176b7c1b8c45aa04fbe258a3370 # v5.9.6-stable
+          path: build/dependencies/wolfssl
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FreeRTOS/FreeRTOS-Kernel
+          ref: 42f31723b1badb1cf23dbf05934d3d0d8ad65435 # V11.3.4
+          path: build/dependencies/FreeRTOS-Kernel
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FreeRTOS/FreeRTOS-Plus-TCP
+          ref: 4310dc20eb8b148022610cf51d7bab8a68b8bf2d # V4.4.3
+          path: build/dependencies/FreeRTOS-Plus-TCP
+          persist-credentials: false
+      - name: Lint shell and run HTTP and PQ TLS tests
+        run: |
+          shellcheck firmware/freertos/tests/*.sh
+          clang-format-19 --dry-run --Werror firmware/freertos/*.[ch] firmware/freertos/tests/*.[ch]
+          cmake -S firmware/freertos -B build/remote-host -G Ninja \
+            -DWOLFSSL_SOURCE_DIR="$PWD/build/dependencies/wolfssl" -DEK_REMOTE_COVERAGE=ON
+          cmake --build build/remote-host --parallel 4
+          ctest --test-dir build/remote-host --output-on-failure
+          bash firmware/freertos/tests/check-coverage.sh build/remote-host | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile connector and wolfSSL for Cortex-M85
+        run: |
+          bash firmware/freertos/tests/build-arm.sh \
+            "$PWD/build/dependencies/FreeRTOS-Kernel" "$PWD/build/dependencies/FreeRTOS-Plus-TCP" \
+            "$PWD/build/dependencies/wolfssl" "$PWD/build/remote-arm"

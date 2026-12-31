@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability privately
-    url: https://github.com/asari194617/ek-ra8p1-lan/security/advisories/new
+    url: https://github.com/asari194617/ek-ra8p1-remote-connector/security/advisories/new
     about: Use GitHub's private reporting form for vulnerabilities.

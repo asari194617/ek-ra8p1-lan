@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/asari194617/ek-ra8p1-lan/internal/logrecv"
+	"github.com/asari194617/ek-ra8p1-remote-connector/internal/logrecv"
 )
 
 func main() {
