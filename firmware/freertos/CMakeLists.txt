@@ -4,7 +4,6 @@ project(ek_ra8p1_remote_host C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS OFF)
 option(EK_REMOTE_COVERAGE "Instrument HTTP sources for gcov" OFF)
 
 enable_testing()
@@ -26,6 +25,7 @@ else()
 endif()
 
 function(ek_remote_test target)
+    set_target_properties(${target} PROPERTIES C_EXTENSIONS OFF)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     if(EK_REMOTE_COVERAGE)
