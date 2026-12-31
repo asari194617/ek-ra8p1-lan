@@ -1,0 +1,11 @@
+name: Feature request
+description: Describe a workflow the project should support
+title: 'Feature: '
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Desired behavior
+      description: Explain what you want to do and what would make it work.
+    validations:
+      required: true
