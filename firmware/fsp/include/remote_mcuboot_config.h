@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef EK_REMOTE_MCUBOOT_CONFIG_H
+#define EK_REMOTE_MCUBOOT_CONFIG_H
+
+#define MCUBOOT_SWAP_USING_SCRATCH 1
+
+#endif

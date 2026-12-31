@@ -29,6 +29,7 @@ struct ek_remote_operations {
     void (*abort_image)(void *context);
     /* Request a deferred reset. Must return in time to send the response. */
     int (*schedule_reset)(void *context);
+    int (*confirm_image)(void *context);
 };
 
 #endif
